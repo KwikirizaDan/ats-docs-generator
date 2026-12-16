@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<title>CV - Skills Based</title>
+<style>
+  @page { size: A4; margin: 2cm; }
+  body {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 12pt;
+    line-height: 1.15;
+    color: #000;
+    max-width: 21cm;
+    margin: 2cm auto;
+    padding: 0 1cm;
+  }
+  h1 {
+    font-size: 20pt;
+    font-weight: bold;
+    margin: 0 0 2pt 0;
+    border-bottom: 3pt solid #000;
+    padding-bottom: 6pt;
+  }
+  .contact {
+    font-size: 11pt;
+    margin: 6pt 0 14pt 0;
+  }
+  h2 {
+    font-size: 13pt;
+    font-weight: bold;
+    text-transform: uppercase;
+    margin: 16pt 0 6pt 0;
+    border-bottom: 1pt solid #000;
+    padding-bottom: 2pt;
+  }
+  h3 {
+    font-size: 12pt;
+    font-weight: bold;
+    margin: 8pt 0 3pt 0;
+  }
+  ul {
+    margin: 2pt 0 8pt 0;
+    padding-left: 18pt;
+  }
+  li { margin-bottom: 2pt; }
+  p { margin: 2pt 0; }
+  .job-line {
+    display: flex;
+    justify-content: space-between;
+    font-style: italic;
+    margin-bottom: 1pt;
+  }
+  table.employment {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 4pt;
+  }
+  table.employment td {
+    vertical-align: top;
+    padding: 1pt 0;
+  }
+  table.employment td.dates {
+    width: 25%;
+    font-style: italic;
+    text-align: right;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+  <h1>{{fullName}}</h1>
+  <div class="contact">
+    {{address}} &nbsp;|&nbsp; {{phone}} &nbsp;|&nbsp; {{email}} &nbsp;|&nbsp; {{linkedin}}
+  </div>
+
+  <h2>Personal Statement</h2>
+  <p>{{summary}}</p>
+
+  <h2>Key Skills &amp; Competencies</h2>
+
+  {{#skillCategories}}
+  <h3>{{name}}</h3>
+  <ul>
+    {{#examples}}<li>{{.}}</li>{{/examples}}
+  </ul>
+  {{/skillCategories}}
+
+  <h2>Employment History</h2>
+  <table class="employment">
+    {{#experience}}
+    <tr>
+      <td><strong>{{title}}</strong>{{#company}}, {{company}}{{/company}}{{#location}}, {{location}}{{/location}}</td>
+      <td class="dates">{{startDate}} – {{endDate}}</td>
+    </tr>
+    {{/experience}}
+  </table>
+
+  <h2>Education</h2>
+  {{#education}}
+  <p><strong>{{degree}}</strong>{{#institution}}, {{institution}}{{/institution}}{{#year}} — {{year}}{{/year}}</p>
+  {{/education}}
+
+  <h2>References</h2>
+  <p>Available upon request.</p>
+
+</body>
+</html>

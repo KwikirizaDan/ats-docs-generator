@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<title>Cover Letter - Direct</title>
+<style>
+  @page { size: A4; margin: 2.3cm; }
+  body {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 12pt;
+    line-height: 1.15;
+    color: #000;
+    max-width: 21cm;
+    margin: 2cm auto;
+    padding: 0 1cm;
+  }
+  .top-line {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 20pt;
+    font-size: 11pt;
+  }
+  .top-line .name {
+    font-size: 14pt;
+    font-weight: bold;
+  }
+  .subject {
+    font-weight: bold;
+    margin-bottom: 14pt;
+  }
+  .salutation {
+    margin-bottom: 12pt;
+  }
+  p {
+    margin: 0 0 10pt 0;
+  }
+  ul {
+    margin: 0 0 10pt 0;
+    padding-left: 18pt;
+  }
+  li { margin-bottom: 2pt; }
+  .closing {
+    margin-top: 20pt;
+  }
+  .signature-space {
+    height: 30pt;
+  }
+</style>
+</head>
+<body>
+
+  <div class="top-line">
+    <div class="name">{{fullName}}</div>
+    <div>{{email}} &nbsp;|&nbsp; {{phone}}<br>{{dateFormatted}}</div>
+  </div>
+
+  <div class="subject">Subject: Application for {{jobTitle}}{{#company}} — {{company}}{{/company}}</div>
+
+  <div class="salutation">{{salutation}}</div>
+
+  {{#blocks}}
+    {{#paragraph}}<p>{{.}}</p>{{/paragraph}}
+    {{#bullets}}
+      {{#intro}}<p>{{.}}</p>{{/intro}}
+      <ul>{{#items}}<li>{{.}}</li>{{/items}}</ul>
+    {{/bullets}}
+  {{/blocks}}
+
+  <div class="closing">
+    Best regards,
+    <div class="signature-space"></div>
+    {{fullName}}
+  </div>
+
+</body>
+</html>

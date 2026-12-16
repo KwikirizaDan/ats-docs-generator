@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<title>Cover Letter - Academic</title>
+<style>
+  @page { size: A4; margin: 2.5cm; }
+  body {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 12pt;
+    line-height: 1.15;
+    color: #000;
+    max-width: 21cm;
+    margin: 2cm auto;
+    padding: 0 1cm;
+  }
+  .sender-block {
+    text-align: right;
+    margin-bottom: 6pt;
+  }
+  .date {
+    text-align: right;
+    margin-bottom: 26pt;
+  }
+  .recipient-block {
+    margin-bottom: 18pt;
+  }
+  .salutation {
+    margin-bottom: 12pt;
+  }
+  .subject {
+    font-weight: bold;
+    margin-bottom: 12pt;
+  }
+  h2 {
+    font-size: 12pt;
+    font-weight: bold;
+    margin: 14pt 0 6pt 0;
+  }
+  p {
+    margin: 0 0 12pt 0;
+    text-align: justify;
+  }
+  .enclosures {
+    margin-top: 20pt;
+    font-size: 11.5pt;
+  }
+  .closing {
+    margin-top: 24pt;
+  }
+  .signature-space {
+    height: 40pt;
+  }
+</style>
+</head>
+<body>
+
+  <div class="sender-block">
+    {{department}}<br>
+    {{institution}}<br>
+    {{addressLine}}<br>
+    {{phone}}<br>
+    {{email}}
+  </div>
+
+  <div class="date">{{dateFormatted}}</div>
+
+  <div class="recipient-block">
+    {{recipientName}}<br>
+    {{recipientDepartment}}<br>
+    {{company}}<br>
+    {{companyLocation}}
+  </div>
+
+  <div class="salutation">{{salutation}}</div>
+
+  <div class="subject">Re: Application for {{jobTitle}}{{#referenceNumber}}, Ref: {{referenceNumber}}{{/referenceNumber}}</div>
+
+  {{#introParagraph}}<p>{{.}}</p>{{/introParagraph}}
+
+  <h2>Research</h2>
+  {{#researchParagraph}}<p>{{.}}</p>{{/researchParagraph}}
+
+  <h2>Teaching</h2>
+  {{#teachingParagraph}}<p>{{.}}</p>{{/teachingParagraph}}
+
+  <h2>Fit with the Department</h2>
+  {{#fitParagraph}}<p>{{.}}</p>{{/fitParagraph}}
+
+  {{#closingParagraph}}<p>{{.}}</p>{{/closingParagraph}}
+
+  <div class="closing">
+    Yours sincerely,
+    <div class="signature-space"></div>
+    {{fullName}}{{#postNominals}}, {{postNominals}}{{/postNominals}}
+  </div>
+
+  <div class="enclosures">
+    Enc. Curriculum vitae; publications list; research statement; teaching statement.
+  </div>
+
+</body>
+</html>

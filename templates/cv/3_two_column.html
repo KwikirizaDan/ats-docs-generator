@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<title>CV - Two Column</title>
+<style>
+  @page { size: A4; margin: 1.6cm; }
+  body {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 12pt;
+    line-height: 1.15;
+    color: #000;
+    max-width: 21cm;
+    margin: 1.5cm auto;
+  }
+  .header {
+    border-bottom: 2pt solid #000;
+    padding-bottom: 8pt;
+    margin-bottom: 12pt;
+  }
+  h1 {
+    font-size: 21pt;
+    margin: 0;
+  }
+  .contact {
+    font-size: 11pt;
+    margin-top: 4pt;
+  }
+  .layout {
+    display: flex;
+    gap: 20pt;
+  }
+  .sidebar {
+    width: 33%;
+    border-right: 1pt solid #000;
+    padding-right: 16pt;
+  }
+  .main {
+    width: 67%;
+  }
+  h2 {
+    font-size: 12.5pt;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.5pt;
+    margin: 14pt 0 5pt 0;
+  }
+  h2:first-child { margin-top: 0; }
+  .entry { margin-bottom: 9pt; }
+  .entry-title { font-weight: bold; }
+  .entry-meta {
+    font-style: italic;
+    font-size: 11pt;
+  }
+  ul {
+    margin: 2pt 0 0 0;
+    padding-left: 14pt;
+  }
+  li { margin-bottom: 1pt; }
+  p { margin: 2pt 0; }
+  .sidebar ul { padding-left: 14pt; }
+  .sidebar li { margin-bottom: 3pt; }
+</style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>{{fullName}}</h1>
+    <div class="contact">
+      {{addressLine}} &nbsp;|&nbsp; {{phone}} &nbsp;|&nbsp; {{email}}
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="sidebar">
+      <h2>Profile</h2>
+      <p>{{summary}}</p>
+
+      <h2>Key Skills</h2>
+      <ul>
+        {{#skills}}<li>{{.}}</li>{{/skills}}
+      </ul>
+
+      <h2>Education</h2>
+      {{#education}}
+      <p><strong>{{degree}}</strong><br>{{institution}}<br>{{year}}{{#endYear}} – {{endYear}}{{/endYear}}</p>
+      {{/education}}
+
+      <h2>Certifications</h2>
+      <ul>
+        {{#certifications}}<li>{{name}}{{#year}}, {{year}}{{/year}}</li>{{/certifications}}
+      </ul>
+
+      <h2>Languages</h2>
+      {{#languages}}
+      <p>{{language}}{{#level}} — {{level}}{{/level}}</p>
+      {{/languages}}
+    </div>
+
+    <div class="main">
+      <h2>Employment History</h2>
+
+      {{#experience}}
+      <div class="entry">
+        <div class="entry-title">{{title}}</div>
+        <div class="entry-meta">{{company}}{{#location}}, {{location}}{{/location}} &nbsp;|&nbsp; {{startDate}} – {{endDate}}</div>
+        <ul>
+          {{#bullets}}<li>{{.}}</li>{{/bullets}}
+        </ul>
+      </div>
+      {{/experience}}
+
+      <h2>References</h2>
+      <p>Available upon request.</p>
+    </div>
+  </div>
+
+</body>
+</html>

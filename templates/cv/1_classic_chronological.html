@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<title>CV - Classic Chronological</title>
+<style>
+  @page { size: A4; margin: 2cm; }
+  body {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 12pt;
+    line-height: 1.15;
+    color: #000;
+    max-width: 21cm;
+    margin: 2cm auto;
+    padding: 0 1cm;
+  }
+  h1 {
+    font-size: 20pt;
+    font-weight: bold;
+    text-align: center;
+    margin: 0 0 4pt 0;
+    letter-spacing: 1pt;
+  }
+  .contact {
+    text-align: center;
+    font-size: 11pt;
+    margin-bottom: 14pt;
+  }
+  hr {
+    border: none;
+    border-top: 1pt solid #000;
+    margin: 10pt 0;
+  }
+  h2 {
+    font-size: 13pt;
+    font-weight: bold;
+    text-transform: uppercase;
+    border-bottom: 1pt solid #000;
+    padding-bottom: 2pt;
+    margin: 16pt 0 6pt 0;
+    letter-spacing: 0.5pt;
+  }
+  .entry { margin-bottom: 8pt; }
+  .entry-header {
+    display: flex;
+    justify-content: space-between;
+    font-weight: bold;
+  }
+  .entry-sub {
+    font-style: italic;
+    margin-bottom: 2pt;
+  }
+  ul {
+    margin: 2pt 0 0 0;
+    padding-left: 16pt;
+  }
+  li { margin-bottom: 1pt; }
+  p { margin: 2pt 0; }
+  .skills-list {
+    columns: 2;
+    column-gap: 24pt;
+    margin: 0;
+    padding-left: 16pt;
+  }
+</style>
+</head>
+<body>
+
+  <h1>{{fullNameUpper}}</h1>
+  <div class="contact">
+    {{addressLine}} &nbsp;|&nbsp; {{phone}} &nbsp;|&nbsp; {{email}} &nbsp;|&nbsp; {{linkedin}}
+  </div>
+  <hr>
+
+  <h2>Personal Statement</h2>
+  <p>{{summary}}</p>
+
+  <h2>Employment History</h2>
+
+  {{#experience}}
+  <div class="entry">
+    <div class="entry-header">
+      <span>{{title}}</span>
+      <span>{{startDate}} – {{endDate}}</span>
+    </div>
+    <div class="entry-sub">{{company}}{{#location}}, {{location}}{{/location}}</div>
+    <ul>
+      {{#bullets}}<li>{{.}}</li>{{/bullets}}
+    </ul>
+  </div>
+  {{/experience}}
+
+  <h2>Education</h2>
+
+  {{#education}}
+  <div class="entry">
+    <div class="entry-header">
+      <span>{{degree}}{{#institution}}, {{institution}}{{/institution}}</span>
+      <span>{{year}}{{#endYear}} – {{endYear}}{{/endYear}}</span>
+    </div>
+    {{#details}}<p>{{.}}</p>{{/details}}
+  </div>
+  {{/education}}
+
+  <h2>Key Skills</h2>
+  <ul class="skills-list">
+    {{#skills}}<li>{{.}}</li>{{/skills}}
+  </ul>
+
+  <h2>References</h2>
+  <p>Available upon request.</p>
+
+</body>
+</html>

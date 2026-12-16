@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<title>CV - Executive</title>
+<style>
+  @page { size: A4; margin: 2.2cm; }
+  body {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 12pt;
+    line-height: 1.15;
+    color: #000;
+    max-width: 21cm;
+    margin: 2cm auto;
+    padding: 0 1cm;
+  }
+  .header { text-align: center; margin-bottom: 6pt; }
+  h1 {
+    font-size: 24pt;
+    font-weight: bold;
+    margin: 0;
+  }
+  .contact {
+    font-size: 11pt;
+    margin-top: 4pt;
+  }
+  .double-rule {
+    border: none;
+    border-top: 2pt double #000;
+    margin: 10pt 0 14pt 0;
+  }
+  h2 {
+    font-size: 13pt;
+    font-weight: bold;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 2pt;
+    margin: 16pt 0 6pt 0;
+  }
+  .entry { margin-bottom: 10pt; }
+  .entry-header {
+    display: flex;
+    justify-content: space-between;
+    font-weight: bold;
+  }
+  .entry-sub {
+    font-style: italic;
+    margin-bottom: 3pt;
+  }
+  ul {
+    margin: 2pt 0 0 0;
+    padding-left: 18pt;
+  }
+  li { margin-bottom: 2pt; }
+  p { margin: 2pt 0; text-align: justify; }
+  .achievements-summary {
+    text-align: center;
+    font-style: italic;
+    margin-bottom: 4pt;
+  }
+  .core-competencies {
+    columns: 3;
+    column-gap: 20pt;
+    text-align: center;
+    list-style: none;
+    padding-left: 0;
+    margin: 0;
+  }
+</style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>{{fullNameUpper}}</h1>
+    <div class="contact">
+      {{locationLine}} &nbsp;•&nbsp; {{phone}} &nbsp;•&nbsp; {{email}} &nbsp;•&nbsp; {{linkedin}}
+    </div>
+  </div>
+  <hr class="double-rule">
+
+  <h2>Executive Summary</h2>
+  <p>{{summary}}</p>
+
+  <h2>Core Competencies</h2>
+  <ul class="core-competencies">
+    {{#competencies}}<li>{{.}}</li>{{/competencies}}
+  </ul>
+
+  <h2>Professional Experience</h2>
+
+  {{#experience}}
+  <div class="entry">
+    <div class="entry-header">
+      <span>{{title}}</span>
+      <span>{{startDate}} – {{endDate}}</span>
+    </div>
+    <div class="entry-sub">{{company}} — {{location}}</div>
+    {{#scope}}<p>{{.}}</p>{{/scope}}
+    <ul>
+      {{#bullets}}<li>{{.}}</li>{{/bullets}}
+    </ul>
+  </div>
+  {{/experience}}
+
+  <h2>Education &amp; Qualifications</h2>
+  {{#education}}
+  <div class="entry">
+    <div class="entry-header">
+      <span>{{degree}}</span>
+      <span>{{year}}</span>
+    </div>
+    <div class="entry-sub">{{institution}}</div>
+  </div>
+  {{/education}}
+
+  <h2>References</h2>
+  <p style="text-align:center;">Available upon request.</p>
+
+</body>
+</html>

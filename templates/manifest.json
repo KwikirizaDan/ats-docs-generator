@@ -1,0 +1,76 @@
+{
+  "templates": [
+    {
+      "id": "cv_classic_chronological",
+      "file": "1_classic_chronological.html",
+      "category": "cv",
+      "name": "Classic Chronological"
+    },
+    {
+      "id": "cv_minimalist",
+      "file": "2_minimalist.html",
+      "category": "cv",
+      "name": "Minimalist"
+    },
+    {
+      "id": "cv_two_column",
+      "file": "3_two_column.html",
+      "category": "cv",
+      "name": "Two Column"
+    },
+    {
+      "id": "cv_executive",
+      "file": "4_executive.html",
+      "category": "cv",
+      "name": "Executive"
+    },
+    {
+      "id": "cv_skills_based",
+      "file": "5_skills_based.html",
+      "category": "cv",
+      "name": "Skills Based"
+    },
+    {
+      "id": "cl_minimalist",
+      "file": "cl_2_minimalist.html",
+      "category": "cl",
+      "name": "Minimalist"
+    },
+    {
+      "id": "cl_direct",
+      "file": "cl_5_direct.html",
+      "category": "cl",
+      "name": "Direct"
+    },
+    {
+      "id": "cl_internal",
+      "file": "cl_9_internal.html",
+      "category": "cl",
+      "name": "Internal Application"
+    },
+    {
+      "id": "cl_speculative",
+      "file": "cl_6_speculative.html",
+      "category": "cl",
+      "name": "Speculative Enquiry"
+    },
+    {
+      "id": "cl_graduate",
+      "file": "cl_7_graduate.html",
+      "category": "cl",
+      "name": "Graduate"
+    },
+    {
+      "id": "cl_career_change",
+      "file": "cl_8_career_change.html",
+      "category": "cl",
+      "name": "Career Change"
+    },
+    {
+      "id": "cl_academic",
+      "file": "cl_10_academic.html",
+      "category": "cl",
+      "name": "Academic"
+    }
+  ]
+}

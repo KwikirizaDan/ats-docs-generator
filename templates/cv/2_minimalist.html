@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<title>CV - Minimalist</title>
+<style>
+  @page { size: A4; margin: 2.2cm; }
+  body {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 12pt;
+    line-height: 1.15;
+    color: #000;
+    max-width: 21cm;
+    margin: 2cm auto;
+    padding: 0 1cm;
+  }
+  header { margin-bottom: 18pt; }
+  h1 {
+    font-size: 22pt;
+    font-weight: normal;
+    letter-spacing: 2pt;
+    margin: 0;
+  }
+  .role-line {
+    font-size: 12pt;
+    font-style: italic;
+    margin-top: 2pt;
+  }
+  .contact {
+    font-size: 11pt;
+    margin-top: 6pt;
+  }
+  h2 {
+    font-size: 12pt;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1.5pt;
+    margin: 16pt 0 6pt 0;
+  }
+  .entry { margin-bottom: 10pt; }
+  .entry-title { font-weight: bold; }
+  .entry-meta {
+    font-style: italic;
+    font-size: 11.5pt;
+    margin-bottom: 2pt;
+  }
+  ul {
+    margin: 2pt 0 0 0;
+    padding-left: 16pt;
+  }
+  li { margin-bottom: 1pt; }
+  p { margin: 2pt 0; }
+  .skills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4pt 18pt;
+  }
+  .skills span::after { content: " ·"; }
+  .skills span:last-child::after { content: ""; }
+</style>
+</head>
+<body>
+
+  <header>
+    <h1>{{fullName}}</h1>
+    <div class="role-line">{{targetTitle}}</div>
+    <div class="contact">
+      {{email}} &nbsp;/&nbsp; {{phone}} &nbsp;/&nbsp; {{locationLine}} &nbsp;/&nbsp; {{linkedin}}
+    </div>
+  </header>
+
+  <h2>Profile</h2>
+  <p>{{summary}}</p>
+
+  <h2>Experience</h2>
+
+  {{#experience}}
+  <div class="entry">
+    <div class="entry-title">{{title}}{{#company}} — {{company}}{{/company}}</div>
+    <div class="entry-meta">{{location}} &nbsp;|&nbsp; {{startDate}} – {{endDate}}</div>
+    <ul>
+      {{#bullets}}<li>{{.}}</li>{{/bullets}}
+    </ul>
+  </div>
+  {{/experience}}
+
+  <h2>Education</h2>
+  {{#education}}
+  <div class="entry">
+    <div class="entry-title">{{degree}}{{#institution}} — {{institution}}{{/institution}}</div>
+    <div class="entry-meta">{{year}}{{#endYear}} – {{endYear}}{{/endYear}}</div>
+  </div>
+  {{/education}}
+
+  <h2>Skills</h2>
+  <div class="skills">
+    {{#skills}}<span>{{.}}</span>{{/skills}}
+  </div>
+
+  <h2>References</h2>
+  <p>Available upon request.</p>
+
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<title>Cover Letter - Graduate</title>
+<style>
+  @page { size: A4; margin: 2.5cm; }
+  body {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 12pt;
+    line-height: 1.15;
+    color: #000;
+    max-width: 21cm;
+    margin: 2cm auto;
+    padding: 0 1cm;
+  }
+  .sender-block {
+    text-align: right;
+    margin-bottom: 6pt;
+  }
+  .date {
+    text-align: right;
+    margin-bottom: 26pt;
+  }
+  .recipient-block {
+    margin-bottom: 18pt;
+  }
+  .salutation {
+    margin-bottom: 12pt;
+  }
+  .subject {
+    font-weight: bold;
+    margin-bottom: 12pt;
+  }
+  p {
+    margin: 0 0 12pt 0;
+    text-align: justify;
+  }
+  .closing {
+    margin-top: 24pt;
+  }
+  .signature-space {
+    height: 40pt;
+  }
+</style>
+</head>
+<body>
+
+  <div class="sender-block">
+    {{addressLine}}<br>
+    {{phone}}<br>
+    {{email}}
+  </div>
+
+  <div class="date">{{dateFormatted}}</div>
+
+  <div class="recipient-block">
+    {{recipientName}}<br>
+    {{company}}<br>
+    {{companyAddress}}{{#companyLocation}}, {{companyLocation}}{{/companyLocation}}
+  </div>
+
+  <div class="salutation">{{salutation}}</div>
+
+  <div class="subject">Re: Application for {{jobTitle}}{{#referenceNumber}}, Ref: {{referenceNumber}}{{/referenceNumber}}</div>
+
+  {{#blocks}}
+    {{#paragraph}}<p>{{.}}</p>{{/paragraph}}
+    {{#bullets}}
+      {{#intro}}<p>{{.}}</p>{{/intro}}
+      <ul>{{#items}}<li>{{.}}</li>{{/items}}</ul>
+    {{/bullets}}
+  {{/blocks}}
+
+  <div class="closing">
+    Yours sincerely,
+    <div class="signature-space"></div>
+    {{fullName}}
+  </div>
+
+</body>
+</html>

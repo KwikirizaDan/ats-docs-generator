@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<title>Cover Letter - Minimalist</title>
+<style>
+  @page { size: A4; margin: 2.5cm; }
+  body {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 12pt;
+    line-height: 1.15;
+    color: #000;
+    max-width: 21cm;
+    margin: 2cm auto;
+    padding: 0 1cm;
+  }
+  header {
+    margin-bottom: 22pt;
+  }
+  h1 {
+    font-size: 18pt;
+    font-weight: normal;
+    letter-spacing: 1.5pt;
+    margin: 0;
+  }
+  .contact-line {
+    font-size: 11pt;
+    margin-top: 3pt;
+  }
+  .date-recipient {
+    margin-bottom: 18pt;
+    font-size: 11.5pt;
+  }
+  .salutation {
+    margin-bottom: 12pt;
+  }
+  p {
+    margin: 0 0 11pt 0;
+  }
+  .closing {
+    margin-top: 22pt;
+  }
+  .signature-space {
+    height: 36pt;
+  }
+</style>
+</head>
+<body>
+
+  <header>
+    <h1>{{fullName}}</h1>
+    <div class="contact-line">
+      {{email}} &nbsp;/&nbsp; {{phone}} &nbsp;/&nbsp; {{locationLine}}
+    </div>
+  </header>
+
+  <div class="date-recipient">
+    {{dateFormatted}}<br><br>
+    {{recipientName}}<br>
+    {{company}}
+  </div>
+
+  <div class="salutation">{{salutation}}</div>
+
+  {{#blocks}}
+    {{#paragraph}}<p>{{.}}</p>{{/paragraph}}
+    {{#bullets}}
+      {{#intro}}<p>{{.}}</p>{{/intro}}
+      <ul>{{#items}}<li>{{.}}</li>{{/items}}</ul>
+    {{/bullets}}
+  {{/blocks}}
+
+  <div class="closing">
+    Kind regards,
+    <div class="signature-space"></div>
+    {{fullName}}
+  </div>
+
+</body>
+</html>
