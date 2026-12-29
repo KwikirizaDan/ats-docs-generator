@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup
 
 from app.schemas.job import NormalizedJob, RawJob
 
-_SPACE = re.compile(r"[ \t �]+")
+_SPACE = re.compile(r"[ \t\xa0\ufffd]+")  # nbsp, replacement char
 _BLANKS = re.compile(r"\n{3,}")
 _KEY_CHARS = re.compile(r"[^a-z0-9]+")
 _DATE_FORMATS = ("%Y-%m-%d", "%d %B %Y", "%d %b %Y", "%B %d, %Y", "%b %d, %Y", "%d/%m/%Y")

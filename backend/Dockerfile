@@ -10,7 +10,7 @@ RUN pip install --no-cache-dir .
 COPY alembic.ini ./
 COPY alembic ./alembic
 
-RUN useradd --create-home appuser
+RUN useradd --create-home appuser && mkdir -p /data && chown appuser /data
 USER appuser
 
 CMD ["uvicorn", "app.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
