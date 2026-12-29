@@ -43,3 +43,14 @@ next-env.d.ts
 
 # local database
 /data
+
+# python backend
+__pycache__/
+*.pyc
+backend/.venv/
+backend/.env
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+backend/data/
