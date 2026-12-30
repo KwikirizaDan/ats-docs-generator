@@ -31,7 +31,9 @@ class Settings(BaseSettings):
     # Private file storage (CVs, generated documents). Never served publicly.
     storage_dir: str = "./data"
 
-    # OpenAI agents
+    # AI agents. DeepSeek is used when its key is set, otherwise OpenAI.
+    deepseek_api_key: SecretStr | None = None
+    deepseek_model: str | None = None  # None: deepseek-flash
     openai_api_key: SecretStr | None = None
     openai_model: str | None = None  # None: the Agents SDK default model
     openai_input_usd_per_million: float = 0.0  # for cost logging; set to your model's price
@@ -47,6 +49,8 @@ class Settings(BaseSettings):
         "telegram_bot_token",
         "telegram_webhook_secret",
         "admin_telegram_chat_id",
+        "deepseek_api_key",
+        "deepseek_model",
         "openai_api_key",
         "openai_model",
         "clerk_secret_key",
@@ -56,6 +60,17 @@ class Settings(BaseSettings):
     def _blank_is_unset(cls, value: object) -> object:
         """`KEY=` in .env means "not set", not an empty secret."""
         return None if isinstance(value, str) and not value.strip() else value
+
+    @property
+    def ai_provider(self) -> str:
+        """Who processes CVs. Shown to users when they give consent."""
+        return "DeepSeek" if self.deepseek_api_key is not None else "OpenAI"
+
+    @property
+    def ai_model(self) -> str | None:
+        if self.deepseek_api_key is not None:
+            return self.deepseek_model or "deepseek-flash"
+        return self.openai_model
 
 
 @lru_cache

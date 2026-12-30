@@ -7,6 +7,16 @@ import {
   validateCvData,
 } from "./validate";
 import { extractCvFromFile, generateCoverLetter } from "./ai";
+import {
+  clearSession,
+  deleteUserData,
+  listUsers,
+  loadSession,
+  saveSession,
+  setUserStatus,
+  takeAiRun,
+  touchUser,
+} from "./users";
 import type {
   CoverLetterData,
   CvData,
@@ -33,7 +43,17 @@ const USAGE = [
   "/import cl &lt;name&gt; &lt;json&gt; - save a cover letter (JSON = CoverLetterData)",
   "/generate &lt;documentId&gt; &lt;templateId&gt; [pdf|docx|html] - render and send a file",
   "/delete &lt;documentId&gt; - remove a saved document",
+  "/deletemydata - delete everything saved for you",
 ].join("\n");
+
+const ADMIN_USAGE = [
+  "",
+  "<b>Admin</b>",
+  "/users - recent users",
+  "/block &lt;id&gt;, /unblock &lt;id&gt; - control access",
+].join("\n");
+
+const LIMIT_REACHED = "You have reached today's limit. Please try again tomorrow.";
 
 export function getBotToken(): string {
   const token = process.env["TELEGRAM_BOT_TOKEN"];
@@ -47,9 +67,8 @@ export function botEnabled(): boolean {
   return Boolean(process.env["TELEGRAM_BOT_TOKEN"]);
 }
 
-function allowedChatIds(): number[] {
-  const raw = process.env["TELEGRAM_ALLOWED_IDS"] ?? "";
-  return raw
+function chatIdsFrom(variable: string): number[] {
+  return (process.env[variable] ?? "")
     .split(",")
     .map((id) => id.trim())
     .filter(Boolean)
@@ -57,8 +76,19 @@ function allowedChatIds(): number[] {
 }
 
 function isAllowedChat(chatId: number): boolean {
-  const allowed = allowedChatIds();
+  const allowed = chatIdsFrom("TELEGRAM_ALLOWED_IDS");
   return allowed.length === 0 || allowed.includes(chatId);
+}
+
+function isAdmin(chatId: number): boolean {
+  return chatIdsFrom("TELEGRAM_ADMIN_IDS").includes(chatId);
+}
+
+/** Each application uses two AI calls: reading the CV and writing the letter. */
+function dailyAiLimit(): number {
+  const raw = process.env["MAX_AI_RUNS_PER_DAY"]?.trim();
+  const limit = Number(raw);
+  return raw && Number.isFinite(limit) ? limit : 20;
 }
 
 async function tgApi(method: string, params: unknown): Promise<unknown> {
@@ -188,19 +218,19 @@ async function handleTemplatesReply(chatId: number, category?: string): Promise<
 async function handleListReply(chatId: number, category?: string): Promise<void> {
   const query: TemplateCategory | undefined =
     category === "cv" || category === "cl" ? category : undefined;
-  const documents = await listDocuments(query);
+  const documents = await listDocuments(chatId, query);
   if (documents.length === 0) {
     await sendMessage(chatId, "<b>No saved documents.</b>");
     return;
   }
   const lines = documents.map(
-    (doc) => `<code>${doc.id}</code> - ${doc.name} (${doc.kind})`,
+    (doc) => `<code>${doc.id}</code> - ${esc(doc.name)} (${doc.kind})`,
   );
   await sendMessage(chatId, `<b>Documents:</b>\n\n${lines.join("\n")}`);
 }
 
 async function handleGetReply(chatId: number, documentId: string): Promise<void> {
-  const record = await getDocument(documentId);
+  const record = await getDocument(documentId, chatId);
   if (!record) {
     await sendMessage(chatId, "Document not found.");
     return;
@@ -256,7 +286,7 @@ async function handleImportReply(
     return;
   }
 
-  const record = await createDocument({ kind, name: name.slice(0, 100), data });
+  const record = await createDocument({ kind, name: name.slice(0, 100), data }, chatId);
   await sendMessage(
     chatId,
     `Saved document <code>${record.id}</code>\n- use /generate ${record.id} &lt;templateId&gt; [format]`,
@@ -282,9 +312,9 @@ async function handleGenerateReply(
   }
 
   try {
-    const record = await getDocument(documentId);
+    const record = await getDocument(documentId, chatId);
     if (!record) {
-      await sendMessage(chatId, `Document <code>${documentId}</code> not found.`);
+      await sendMessage(chatId, `Document <code>${esc(documentId)}</code> not found.`);
       return;
     }
     const template = getTemplate(templateId);
@@ -309,7 +339,7 @@ async function handleGenerateReply(
 }
 
 async function handleDeleteReply(chatId: number, documentId: string): Promise<void> {
-  const record = await getDocument(documentId);
+  const record = await getDocument(documentId, chatId);
   if (!record) {
     await sendMessage(chatId, "Document not found.");
     return;
@@ -336,21 +366,10 @@ interface WizardState {
   company?: string;
   cvData?: CvData;
   cvTemplateId?: string;
-  clTemplateId?: string;
 }
 
-const wizards = new Map<number, WizardState>();
-
-function getWizard(chatId: number): WizardState {
-  const existing = wizards.get(chatId);
-  if (existing) return existing;
-  const fresh: WizardState = { step: "idle" };
-  wizards.set(chatId, fresh);
-  return fresh;
-}
-
-function resetWizard(chatId: number): void {
-  wizards.set(chatId, { step: "idle" });
+async function getWizard(chatId: number): Promise<WizardState> {
+  return (await loadSession<WizardState>(chatId)) ?? { step: "idle" };
 }
 
 function templateKeyboard(
@@ -396,8 +415,7 @@ function parseJobPosting(text: string): {
 }
 
 async function startWizard(chatId: number): Promise<void> {
-  resetWizard(chatId);
-  getWizard(chatId).step = "awaiting_job";
+  await saveSession(chatId, { step: "awaiting_job" } satisfies WizardState);
   await sendMessage(
     chatId,
     "<b>New application</b>\n\n" +
@@ -429,9 +447,10 @@ async function handleJobText(chatId: number, wizard: WizardState, text: string):
   wizard.jobDescription = description;
   wizard.company = company;
   wizard.step = "awaiting_cv";
+  await saveSession(chatId, wizard);
   await sendMessage(
     chatId,
-    `Got it — <b>${esc(title)}</b>\n\nStep 2: upload your <b>CV</b> as a PDF or Word (.docx) file.`,
+    `Got it — <b>${esc(title)}</b>\n\nStep 2: upload your <b>CV</b> as a PDF or Word (.docx) file.\n\n<i>It is sent to DeepSeek to be read. Send /deletemydata at any time to delete what is saved here.</i>`,
   );
 }
 
@@ -440,6 +459,10 @@ async function handleCvDocument(
   wizard: WizardState,
   document: { file_id: string; file_name?: string; mime_type?: string },
 ): Promise<void> {
+  if (!(await takeAiRun(chatId, dailyAiLimit()))) {
+    await sendMessage(chatId, LIMIT_REACHED);
+    return;
+  }
   await sendMessage(chatId, "Reading your CV...");
   try {
     const filePath = await getFile(document.file_id);
@@ -454,6 +477,7 @@ async function handleCvDocument(
     );
     wizard.cvData = cvData;
     wizard.step = "choosing_cv_template";
+    await saveSession(chatId, wizard);
     await sendMessage(
       chatId,
       `CV extracted: <b>${esc(cvData.fullName || "unknown name")}</b>, ${cvData.experience.length} job(s), ${cvData.skills.length} skills.`,
@@ -465,12 +489,16 @@ async function handleCvDocument(
   }
 }
 
-async function runApplication(chatId: number, wizard: WizardState): Promise<void> {
+async function runApplication(
+  chatId: number,
+  wizard: WizardState,
+  clTemplateId: string,
+): Promise<void> {
   const cvTemplate = getTemplate(wizard.cvTemplateId!);
-  const clTemplate = getTemplate(wizard.clTemplateId!);
+  const clTemplate = getTemplate(clTemplateId);
   await sendMessage(
     chatId,
-    `Generating tailored documents for <b>${wizard.jobTitle}</b>...\nThis can take up to a minute.`,
+    `Generating tailored documents for <b>${esc(wizard.jobTitle ?? "")}</b>...\nThis can take up to a minute.`,
   );
 
   const clData = await generateCoverLetter({
@@ -508,44 +536,98 @@ async function runApplication(chatId: number, wizard: WizardState): Promise<void
     }
   }
 
-  resetWizard(chatId);
+  await clearSession(chatId);
   await sendMessage(
     chatId,
     "All done! Send /new to start another application.",
   );
 }
 
+async function handleUsersReply(chatId: number): Promise<void> {
+  const { total, users } = await listUsers(20);
+  const lines = users.map(
+    (user) =>
+      `<code>${user.chatId}</code> - ${user.status}, ${user.documents} document(s), seen ${user.lastSeenAt.slice(0, 10)}`,
+  );
+  await sendMessage(chatId, `<b>Users: ${total}</b>\n\n${lines.join("\n")}`);
+}
+
+async function handleBlockReply(chatId: number, block: boolean, target: string): Promise<void> {
+  const targetId = Number(target);
+  if (!target || !Number.isSafeInteger(targetId)) {
+    await sendMessage(chatId, `Usage: /${block ? "block" : "unblock"} &lt;id&gt; (see /users)`);
+    return;
+  }
+  if (block && isAdmin(targetId)) {
+    await sendMessage(chatId, "Admins cannot be blocked.");
+    return;
+  }
+  const found = await setUserStatus(targetId, block ? "blocked" : "active");
+  await sendMessage(
+    chatId,
+    found ? `User ${targetId} is ${block ? "blocked" : "active"}.` : "No such user.",
+  );
+}
+
 async function handleCallbackData(chatId: number, data: string): Promise<void> {
-  const wizard = getWizard(chatId);
+  if (data === "data:delete") {
+    await deleteUserData(chatId);
+    await sendMessage(
+      chatId,
+      "Your documents and any application in progress are deleted. Only your Telegram ID is kept, for access and daily limits.",
+    );
+    return;
+  }
+  if (data === "data:keep") {
+    await sendMessage(chatId, "Nothing was deleted.");
+    return;
+  }
+
+  const wizard = await getWizard(chatId);
 
   if (data === "wz:start") {
     await startWizard(chatId);
     return;
   }
   if (data === "wz:cancel") {
-    resetWizard(chatId);
+    await clearSession(chatId);
     await sendMessage(chatId, "Application cancelled. Send /new to start again.");
     return;
   }
 
   const cvMatch = /^wz_cv:(.+)$/.exec(data);
+  const clMatch = /^wz_cl:(.+)$/.exec(data);
+  // Old buttons stay visible in the chat, so check they fit the current step.
+  if (
+    (cvMatch && wizard.step !== "choosing_cv_template") ||
+    (clMatch && wizard.step !== "choosing_cl_template")
+  ) {
+    await sendMessage(chatId, "That button is no longer active. Send /new to start again.");
+    return;
+  }
+
   if (cvMatch) {
     wizard.cvTemplateId = cvMatch[1];
     wizard.step = "choosing_cl_template";
+    await saveSession(chatId, wizard);
     await sendTemplateSelection(chatId, "cl");
     return;
   }
 
-  const clMatch = /^wz_cl:(.+)$/.exec(data);
   if (clMatch) {
-    wizard.clTemplateId = clMatch[1];
-    wizard.step = "idle";
+    if (!(await takeAiRun(chatId, dailyAiLimit()))) {
+      await sendMessage(chatId, LIMIT_REACHED);
+      return;
+    }
     try {
-      await runApplication(chatId, wizard);
+      await runApplication(chatId, wizard, clMatch[1]);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      await sendMessage(chatId, `Generation failed: ${esc(message.slice(0, 500))}`);
-      resetWizard(chatId);
+      // The session is kept, so the user can try again without starting over.
+      await sendMessage(
+        chatId,
+        `Generation failed: ${esc(message.slice(0, 500))}\n\nTap a cover letter template to try again, or /cancel.`,
+      );
     }
     return;
   }
@@ -557,7 +639,7 @@ async function handleMessageText(
   chatId: number,
   text: string,
 ): Promise<void> {
-  const wizard = getWizard(chatId);
+  const wizard = await getWizard(chatId);
 
   if (!text.startsWith("/")) {
     if (wizard.step === "awaiting_job") {
@@ -585,7 +667,7 @@ async function handleMessageText(
     case "/help":
       await sendMessage(
         chatId,
-        `<b>ATS Docs Generator bot</b>\n\n${USAGE}`,
+        `<b>ATS Docs Generator bot</b>\n\n${USAGE}${isAdmin(chatId) ? `\n${ADMIN_USAGE}` : ""}\n\nYour Telegram ID: <code>${chatId}</code>`,
         inlineKeyboard([
           [
             { text: "Start a new application", callback_data: "wz:start" },
@@ -598,7 +680,7 @@ async function handleMessageText(
       await startWizard(chatId);
       break;
     case "/cancel":
-      resetWizard(chatId);
+      await clearSession(chatId);
       await sendMessage(chatId, "Operation cancelled.");
       break;
     case "/templates":
@@ -622,6 +704,28 @@ async function handleMessageText(
     case "/delete":
       await handleDeleteReply(chatId, args.split(/\s+/)[0]);
       break;
+    case "/deletemydata":
+      await sendMessage(
+        chatId,
+        "Delete all your saved documents and any application in progress?",
+        inlineKeyboard([
+          [
+            { text: "Yes, delete", callback_data: "data:delete" },
+            { text: "Keep", callback_data: "data:keep" },
+          ],
+        ]),
+      );
+      break;
+    case "/users":
+    case "/block":
+    case "/unblock":
+      if (isAdmin(chatId)) {
+        if (command === "/users") await handleUsersReply(chatId);
+        else await handleBlockReply(chatId, command === "/block", args.split(/\s+/)[0]);
+        break;
+      }
+    // Not an admin: same answer as any unknown command.
+    // falls through
     default:
       await sendMessage(
         chatId,
@@ -643,7 +747,7 @@ async function handleDocumentMessage(
     file_name: document.file_name,
     mime_type: document.mime_type,
   };
-  const wizard = getWizard(chatId);
+  const wizard = await getWizard(chatId);
   if (wizard.step === "awaiting_cv") {
     await handleCvDocument(chatId, wizard, file);
     return;
@@ -654,55 +758,80 @@ async function handleDocumentMessage(
   );
 }
 
+interface Chat {
+  id?: number;
+  type?: string;
+}
+
+async function canUseBot(chatId: number): Promise<boolean> {
+  return isAllowedChat(chatId) && (await touchUser(chatId)) === "active";
+}
+
+// One update at a time per chat, so a double tap cannot generate (and pay) twice.
+const queues = new Map<number, Promise<void>>();
+
+function inOrder(chatId: number, task: () => Promise<void>): Promise<void> {
+  const run = (queues.get(chatId) ?? Promise.resolve()).then(task);
+  const settled = run.catch(() => undefined);
+  queues.set(chatId, settled);
+  void settled.then(() => {
+    if (queues.get(chatId) === settled) queues.delete(chatId);
+  });
+  return run;
+}
+
 export async function handleUpdate(update: Record<string, unknown>): Promise<void> {
   const message = update["message"] as
     | {
-        chat?: { id?: number };
+        chat?: Chat;
         text?: string;
         document?: { file_id?: string; file_name?: string; mime_type?: string };
       }
     | undefined;
   const callbackQuery = update["callback_query"] as
-    | { id?: string; data?: string; message?: { chat?: { id?: number } } }
+    | { id?: string; data?: string; message?: { chat?: Chat } }
     | undefined;
 
-  if (callbackQuery?.id && callbackQuery.data && callbackQuery.message?.chat?.id) {
-    const chatId = callbackQuery.message.chat.id;
-    const callbackId = callbackQuery.id;
-    if (!isAllowedChat(chatId)) {
-      await answerCallbackQuery(callbackId, "Not authorized.");
-      return;
+  const chat = callbackQuery ? callbackQuery.message?.chat : message?.chat;
+  if (!chat?.id) return;
+  const chatId = chat.id;
+  // In a group everyone shares one chat id, so they would share one account.
+  if (chat.type !== "private") {
+    if (message?.text?.startsWith("/")) {
+      await sendMessage(chatId, "Please message me in a private chat.");
     }
+    return;
+  }
+
+  await inOrder(chatId, async () => {
     try {
-      await handleCallbackData(chatId, callbackQuery.data);
-      await answerCallbackQuery(callbackId);
+      if (callbackQuery?.id) {
+        const allowed = await canUseBot(chatId);
+        try {
+          // Answer first: Telegram rejects answers that arrive after a long generation.
+          await answerCallbackQuery(callbackQuery.id, allowed ? undefined : "Not authorized.");
+        } catch (error) {
+          console.error("answerCallbackQuery failed:", error);
+        }
+        if (allowed && callbackQuery.data) await handleCallbackData(chatId, callbackQuery.data);
+        return;
+      }
+      if (!(await canUseBot(chatId))) {
+        await sendMessage(chatId, "Not authorized.");
+        return;
+      }
+      if (message?.document?.file_id) {
+        await handleDocumentMessage(chatId, message.document);
+      } else if (typeof message?.text === "string") {
+        await handleMessageText(chatId, message.text);
+      }
     } catch (error) {
-      console.error("Telegram callback failed:", error);
-      await answerCallbackQuery(callbackId, "Failed to process selection.");
+      console.error("Telegram update failed:", error);
+      try {
+        await sendMessage(chatId, "Something went wrong processing that request.");
+      } catch {
+        // ignore best-effort failure reply
+      }
     }
-    return;
-  }
-
-  if (!message?.chat?.id) return;
-
-  const chatId = message.chat.id;
-  if (!isAllowedChat(chatId)) {
-    await sendMessage(chatId, "Not authorized.");
-    return;
-  }
-
-  try {
-    if (message.document?.file_id) {
-      await handleDocumentMessage(chatId, message.document);
-    } else if (typeof message.text === "string") {
-      await handleMessageText(chatId, message.text);
-    }
-  } catch (error) {
-    console.error("Telegram update failed:", error);
-    try {
-      await sendMessage(chatId, "Something went wrong processing that request.");
-    } catch {
-      // ignore best-effort failure reply
-    }
-  }
+  });
 }

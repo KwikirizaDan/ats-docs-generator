@@ -15,7 +15,7 @@ type Params = { params: Promise<{ id: string }> };
 
 export async function GET(_request: NextRequest, { params }: Params) {
   const { id } = await params;
-  const record = await getDocument(id);
+  const record = await getDocument(id, "any");
   if (!record) {
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
   }
@@ -54,7 +54,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
 
 export async function DELETE(_request: NextRequest, { params }: Params) {
   const { id } = await params;
-  const record = await getDocument(id);
+  const record = await getDocument(id, "any");
   if (!record) {
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
   }

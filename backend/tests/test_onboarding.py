@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -84,6 +85,8 @@ async def test_consent_is_required_first(
     assert "Do you agree?" in start.text
     assert start.buttons[0][0].data == bot.CONSENT
     assert "OpenAI" in start.text and "/delete" in start.text
+    service.settings = settings.model_copy(update={"deepseek_api_key": SecretStr("k")})
+    assert "processed by DeepSeek" in (await service.start(CHAT)).text
 
     early = await service.receive_cv(CHAT, "file-1", "u1", "cv.pdf", 100)
     assert early.buttons[0][0].data == bot.CONSENT

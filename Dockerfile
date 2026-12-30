@@ -10,7 +10,8 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci
+# The build needs devDependencies, which NODE_ENV=production would skip.
+RUN npm ci --include=dev
 
 COPY . .
 RUN npm run build

@@ -58,6 +58,18 @@ services:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
+  bot:  # local only: Telegram by long polling, no public URL needed
+    profiles: [local]
+    build: ./backend
+    command: ["python", "-m", "app.api.poll"]
+    env_file: [{ path: ./backend/.env, required: false }]
+    environment: *backend-env
+    volumes:
+      - storage:/data  # /delete removes stored CVs
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
 volumes:
   pgdata:
   storage:

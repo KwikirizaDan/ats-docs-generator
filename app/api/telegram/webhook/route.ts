@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { after } from "next/server";
 import type { NextRequest } from "next/server";
+import { secretMatches } from "@/lib/server/auth";
 import { botEnabled, handleUpdate } from "@/lib/server/telegram";
 
 export const runtime = "nodejs";
@@ -15,12 +16,16 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // The chat id in an update is the user's identity, so only Telegram may send updates.
   const secret = process.env["TELEGRAM_WEBHOOK_SECRET"];
-  if (secret) {
-    const header = request.headers.get("x-telegram-bot-api-secret-token");
-    if (header !== secret) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  if (!secret) {
+    return NextResponse.json(
+      { error: "TELEGRAM_WEBHOOK_SECRET is not configured" },
+      { status: 503 },
+    );
+  }
+  if (!secretMatches(request.headers.get("x-telegram-bot-api-secret-token"), secret)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   let update: Record<string, unknown>;

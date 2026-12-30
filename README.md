@@ -13,6 +13,7 @@ npm run dev     # http://localhost:3000
 ```
 
 Configuration lives in environment variables — see `.env.example`.
+To get each value and deploy the bot, follow [docs/CV_BOT_SETUP.md](docs/CV_BOT_SETUP.md).
 
 ## Data model
 
@@ -25,6 +26,9 @@ Templates are declared in `templates/manifest.json`.
 
 ## API
 
+Calls need `Authorization: Bearer <API_KEY>`, except health, templates, file downloads and the
+Telegram routes. Without `API_KEY` set, protected routes answer 503.
+
 | Method | Route | Description |
 | --- | --- | --- |
 | GET | `/api/health` | Liveness probe |
@@ -34,13 +38,14 @@ Templates are declared in `templates/manifest.json`.
 | GET/PUT/DELETE | `/api/documents/:id` | Read / update / delete a document |
 | POST | `/api/generate` | Render a document → stored file + download URL |
 | GET/DELETE | `/api/files/:id` | Download / delete a generated file |
-| POST | `/api/ai/generate` | Draft CV/cover-letter data with Gemini (JSON output, validated) |
+| POST | `/api/ai/generate` | Draft CV/cover-letter data with DeepSeek (JSON output, validated) |
 | POST | `/api/ai/extract` | Parse an uploaded CV file (PDF/DOCX) into `CvData` (multipart `file` + optional `jobDescription`) |
 
 ### Generate — Make.com friendly
 
 ```http
 POST /api/generate
+Authorization: Bearer <API_KEY>
 Content-Type: application/json
 
 {
@@ -68,9 +73,9 @@ Default response is JSON with a downloadable URL:
 Set `"store": false` to get the raw file bytes back instead (previous behaviour).
 Set `PUBLIC_BASE_URL` so generated URLs are absolute.
 
-## AI generation (Gemini)
+## AI generation (DeepSeek)
 
-`POST /api/ai/generate` drafts structured document data with Gemini and returns
+`POST /api/ai/generate` drafts structured document data with DeepSeek and returns
 JSON you can feed straight into `/api/generate` (or `/api/documents`).
 
 ```http
@@ -100,23 +105,23 @@ Output is validated against the same schemas as the REST API before it is return
 `POST /api/ai/extract` accepts a **multipart/form-data** upload of the candidate's
 own CV and returns validated `CvData` (same shape as above).
 
-- `file` — the CV. **PDF** is sent to Gemini as an image; **DOCX** is converted to
-  text first with `mammoth` (no resumable formatting lost, minimal token cost).
-- `jobDescription` (optional) — when supplied, Gemini reorders/phrases the summary
+- `file` — the CV. text is read locally (`unpdf` for **PDF**, `mammoth` for
+  **DOCX**) and sent to DeepSeek. Scanned PDFs without a text layer are rejected.
+- `jobDescription` (optional) — when supplied, DeepSeek reorders/phrases the summary
   and skills for relevance without inventing facts.
 
 ```bash
 curl -X POST https://your-domain/api/ai/extract \
+  -H "Authorization: Bearer $API_KEY" \
   -F "file=@candidate-cv.pdf;type=application/pdf" \
   -F "jobDescription=Senior React Engineer with 5 years... "
 ```
 
-Configure in `.env`: `GEMINI_AI=<key>` (free key from aistudio.google.com) and
-optionally `GEMINI_MODEL` (defaults to `gemini-flash-latest`).
+Configure in `.env`: `DEEPSEEK_API_KEY=<key>` (from platform.deepseek.com) and
+optionally `DEEPSEEK_MODEL` (defaults to `deepseek-flash`).
 
-> Note: free Gemini tiers may use your prompts for training. Do not send client
-> CV data through the free tier if you must keep it private — use a paid tier or
-> Groq/OpenRouter instead.
+> Note: CV text is sent to DeepSeek. Check its privacy terms before processing
+> other people's CVs.
 
 ## Telegram bot
 
@@ -124,23 +129,34 @@ Two modes — use webhook for public deploys, polling when running locally.
 
 ### 1. Webhook mode (public deploy + Docker)
 
-1. Set `TELEGRAM_BOT_TOKEN`, and optionally `TELEGRAM_ALLOWED_IDS` (comma-separated
-   numeric chat ids; empty = everyone) and `TELEGRAM_WEBHOOK_SECRET`.
+1. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`, and optionally
+   `TELEGRAM_ALLOWED_IDS` (comma-separated numeric chat ids; empty = everyone).
 2. Register Telegram → your app:
 
 ```bash
 curl -X POST https://your-domain/api/telegram/set-webhook \
+  -H "Authorization: Bearer $TELEGRAM_WEBHOOK_SECRET" \
   -H "content-type: application/json" \
   -d '{ "url": "https://your-domain" }'
 ```
 
-The secret, when set, is sent to Telegram and verified on every update.
+The secret is sent to Telegram and verified on every update.
 
 ### 2. Polling mode (local dev)
 
 ```bash
 TELEGRAM_BOT_TOKEN=123:abc npm run bot
 ```
+
+### Users and sessions
+
+- A user is a Telegram private chat; there are no passwords. Group chats are refused.
+- Documents belong to the user who saved them. Documents created through the API have no
+  owner and are not visible in the bot.
+- An application in progress is saved in the database, survives restarts and expires after
+  24 hours.
+- `MAX_AI_RUNS_PER_DAY` limits AI calls per user. `TELEGRAM_ADMIN_IDS` may use `/users`,
+  `/block <id>` and `/unblock <id>`.
 
 ### Application wizard (recommended flow)
 
@@ -151,7 +167,7 @@ Send any of: `/new`, `/start`, or press **Start a new application**, then:
 2. Upload the candidate's **CV** as PDF or Word (.docx).
 3. Pick a **CV template** from the inline buttons.
 4. Pick a **cover letter template**.
-5. The bot extracts the CV (Gemini + `mammoth`), writes a tailored cover letter,
+5. The bot extracts the CV (`unpdf`/`mammoth` + DeepSeek), writes a tailored cover letter,
    and sends back **CV + cover letter in PDF and DOCX** (4 files).
 
 Send `/cancel` to abort an application at any step.
@@ -169,6 +185,7 @@ Send `/cancel` to abort an application at any step.
 /import cl <name> <json>      save a cover letter (JSON = CoverLetterData)
 /generate <documentId> <templateId> [pdf|docx|html]
 /delete <documentId>
+/deletemydata                 delete everything saved for you
 ```
 
 Example:
@@ -183,7 +200,7 @@ The bot uploads the generated file directly into the chat.
 ## Make.com integration
 
 - **Calling the API**: use Make.com's **HTTP module** → `POST /api/generate` with the
-  JSON above, then read `file.url`, or use **Download a file** on `/api/files/{id}` and
+  `Authorization` header and JSON above, then read `file.url`, or use **Download a file** on `/api/files/{id}` and
   add it to a Google Drive / email / etc.
 - **Reacting to incoming data**: point a Make.com **Webhook** at an endpoint you build
   (e.g. a Jotform → webhook → `/api/generate` scenario). The API is stateless enough to
@@ -201,6 +218,9 @@ PDF rendering (headless Chromium). A `Dockerfile` is included.
 docker build -t ats-docs-generator .
 docker run -p 3000:3000 \
   -e TELEGRAM_BOT_TOKEN=... \
+  -e TELEGRAM_WEBHOOK_SECRET=... \
+  -e DEEPSEEK_API_KEY=... \
+  -e API_KEY=... \
   -e PUBLIC_BASE_URL=https://your-domain \
   -v ats-data:/app/data \
   ats-docs-generator

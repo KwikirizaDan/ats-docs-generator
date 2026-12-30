@@ -1,8 +1,10 @@
 import type { CvData, CoverLetterData } from "@/lib/types";
 import { validateCoverLetterData, validateCvData } from "./validate";
 import mammoth from "mammoth";
+import { extractText, getDocumentProxy } from "unpdf";
 
-const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
+const DEEPSEEK_URL = "https://api.deepseek.com/chat/completions";
+const MAX_OUTPUT_TOKENS = 16_000;
 
 export interface CvGenerationInputs {
   targetTitle?: string;
@@ -19,55 +21,60 @@ export interface CoverLetterGenerationInputs {
 }
 
 export function aiEnabled(): boolean {
-  return Boolean(getApiKey());
+  return Boolean(process.env["DEEPSEEK_API_KEY"]);
 }
 
 export function getModel(): string {
-  return process.env["GEMINI_MODEL"] || "gemini-flash-latest";
+  return process.env["DEEPSEEK_MODEL"] || "deepseek-flash";
 }
 
 function getApiKey(): string {
-  const key = process.env["GEMINI_AI"] ?? process.env["GEMINI_API_KEY"];
+  const key = process.env["DEEPSEEK_API_KEY"];
   if (!key) {
     throw new Error(
-      "GEMINI_AI is not set. Add your Gemini API key to .env (get one at aistudio.google.com).",
+      "DEEPSEEK_API_KEY is not set. Add your DeepSeek API key to .env (get one at platform.deepseek.com).",
     );
   }
   return key;
 }
 
-interface GeminiPart {
-  text?: string;
-}
-
-interface GeminiResponse {
-  candidates?: { content?: { parts?: GeminiPart[] } }[];
-  promptFeedback?: { blockReason?: string };
+interface DeepSeekResponse {
+  choices?: { message?: { content?: string | null }; finish_reason?: string }[];
   error?: { message?: string };
-}
-
-async function generateText(systemPrompt: string, userPrompt: string): Promise<string> {
-  return callGemini([{ text: `${systemPrompt}\n\n${userPrompt}` }], 0.6);
 }
 
 async function sleep(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function callGemini(parts: Record<string, unknown>[], temperature: number): Promise<string> {
-  const url =
-    `${GEMINI_BASE}/models/${getModel()}:generateContent?key=${encodeURIComponent(getApiKey())}`;
+/** Ask DeepSeek for a JSON object. The prompts must mention JSON (JSON mode requires it). */
+async function callDeepSeek(
+  systemPrompt: string,
+  userPrompt: string,
+  temperature: number,
+): Promise<string> {
+  const apiKey = getApiKey();
   let lastError: Error | null = null;
 
   for (let attempt = 1; attempt <= 3; attempt++) {
     let response: Response;
     try {
-      response = await fetch(url, {
+      response = await fetch(DEEPSEEK_URL, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${apiKey}`,
+        },
         body: JSON.stringify({
-          contents: [{ role: "user", parts }],
-          generationConfig: { temperature },
+          model: getModel(),
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+          ],
+          response_format: { type: "json_object" },
+          thinking: { type: "disabled" },
+          max_tokens: MAX_OUTPUT_TOKENS,
+          temperature,
         }),
       });
     } catch (error) {
@@ -76,9 +83,9 @@ async function callGemini(parts: Record<string, unknown>[], temperature: number)
       continue;
     }
 
-    let payload: GeminiResponse;
+    let payload: DeepSeekResponse;
     try {
-      payload = (await response.json()) as GeminiResponse;
+      payload = (await response.json()) as DeepSeekResponse;
     } catch {
       payload = {};
     }
@@ -86,31 +93,35 @@ async function callGemini(parts: Record<string, unknown>[], temperature: number)
     if (!response.ok || payload.error) {
       const retryable = response.status === 429 || response.status >= 500;
       lastError = new Error(
-        payload.error?.message ?? `Gemini request failed (${response.status})`,
+        payload.error?.message ?? `DeepSeek request failed (${response.status})`,
       );
       if (!retryable || attempt === 3) throw lastError;
       await sleep(1000 * attempt);
       continue;
     }
 
-    const text = payload.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text ?? "")
-      .filter(Boolean)
-      .join("")
-      .trim();
-    if (!text) {
-      throw new Error(
-        payload.promptFeedback?.blockReason
-          ? `Prompt blocked: ${payload.promptFeedback.blockReason}`
-          : "Gemini returned no content",
-      );
+    const choice = payload.choices?.[0];
+    if (choice?.finish_reason === "length") {
+      throw new Error("DeepSeek's answer was cut off because it was too long.");
     }
+    const text = choice?.message?.content?.trim();
+    // JSON mode returns only spaces when the model's output was not valid JSON.
+    if (!text) throw new Error("DeepSeek returned no content");
     return text;
   }
 
-  throw lastError ?? new Error("Gemini request failed");
+  throw lastError ?? new Error("DeepSeek request failed");
 }
 
+async function extractPdfText(buffer: Buffer): Promise<string> {
+  const pdf = await getDocumentProxy(new Uint8Array(buffer));
+  try {
+    const { text } = await extractText(pdf, { mergePages: false });
+    return text.join("\n\n");
+  } finally {
+    await pdf.loadingTask.destroy();
+  }
+}
 function stripCodeFence(text: string): string {
   const match = /^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$/.exec(text);
   return match ? match[1] : text;
@@ -120,7 +131,7 @@ async function generateJsonOnce(
   systemPrompt: string,
   userPrompt: string,
 ): Promise<unknown> {
-  const raw = await generateText(systemPrompt, userPrompt);
+  const raw = await callDeepSeek(systemPrompt, userPrompt, 0.6);
   return JSON.parse(stripCodeFence(raw));
 }
 
@@ -179,7 +190,7 @@ export async function generateCv(
       if (data) return data;
       if (attempt === 2) {
         throw new Error(
-          "Gemini returned CV data that failed validation (missing fullName, summary, skills, experience or education).",
+          "DeepSeek returned CV data that failed validation (missing fullName, summary, skills, experience or education).",
         );
       }
     } catch (error) {
@@ -246,7 +257,7 @@ export async function generateCoverLetter(
       if (data) return data;
       if (attempt === 2) {
         throw new Error(
-          "Gemini returned cover letter data that failed validation (missing fullName or blocks).",
+          "DeepSeek returned cover letter data that failed validation (missing fullName or blocks).",
         );
       }
     } catch (error) {
@@ -315,21 +326,26 @@ export async function extractCvFromFile(
     throw new Error("Unsupported file type. Please upload a PDF or Word (.docx) CV.");
   }
 
-  let sourceText = "";
+  let sourceText: string;
   if (isDocx) {
     const result = await mammoth.extractRawText({ buffer: file.buffer });
     sourceText = result.value;
     if (!sourceText.trim()) {
       throw new Error("Could not read text from that Word document.");
     }
+  } else {
+    sourceText = await extractPdfText(file.buffer);
+    if (!sourceText.trim()) {
+      throw new Error(
+        "That PDF has no readable text; it looks like a scan. Please upload a text PDF or a Word (.docx) CV.",
+      );
+    }
   }
 
   const jobContext = jobDescription
     ? `\n\nJob description (use only for relevance emphasis, never to invent facts):\n${jobDescription}`
     : "";
-  const instruction = isDocx
-    ? `${EXTRACT_SYSTEM_PROMPT}\n\n${jobContext}\n\nCV text:\n${sourceText}`
-    : `${EXTRACT_SYSTEM_PROMPT}\n${jobContext}\n\nThe attached PDF is the candidate's CV.`;
+  const userPrompt = `CV text:\n${sourceText}${jobContext}`;
 
   let lastError: Error | null = null;
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -338,19 +354,7 @@ export async function extractCvFromFile(
         ? ""
         : "\n\nYour previous response failed with: MISSING_REQUIRED_FIELD or invalid JSON. Return the complete, strictly valid JSON object.";
     try {
-      const parts: Record<string, unknown>[] = isPdf
-        ? [
-            {
-              inline_data: {
-                mime_type: "application/pdf",
-                data: file.buffer.toString("base64"),
-              },
-            },
-            { text: instruction + hint },
-          ]
-        : [{ text: instruction + hint }];
-
-      const raw = await callGemini(parts, 0.1);
+      const raw = await callDeepSeek(EXTRACT_SYSTEM_PROMPT, userPrompt + hint, 0.1);
       const data = validateCvData(JSON.parse(stripCodeFence(raw)));
       if (data) return data;
       lastError = new Error(

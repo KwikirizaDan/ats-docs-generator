@@ -8,3 +8,6 @@ data
 Dockerfile
 .dockerignore
 README.md
+backend
+**/.env
+**/.env.local

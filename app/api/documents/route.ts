@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   const kind = request.nextUrl.searchParams.get("kind");
   const query: TemplateCategory | undefined =
     kind === "cv" || kind === "cl" ? kind : undefined;
-  return NextResponse.json({ documents: await listDocuments(query) });
+  return NextResponse.json({ documents: await listDocuments("any", query) });
 }
 
 export async function POST(request: NextRequest) {

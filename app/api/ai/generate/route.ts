@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "GEMINI_AI is not configured. Add your Gemini API key to .env (see .env.example).",
+          "DEEPSEEK_API_KEY is not configured. Add your DeepSeek API key to .env (see .env.example).",
       },
       { status: 500 },
     );

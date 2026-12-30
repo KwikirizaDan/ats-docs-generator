@@ -26,7 +26,7 @@ export default function Home() {
             GET/DELETE /api/files/:id
           </code>
           <code className="rounded bg-black/[.06] px-3 py-2 dark:bg-white/[.08]">
-            POST /api/ai/generate → CV or cover-letter data via Gemini (AI)
+            POST /api/ai/generate → CV or cover-letter data via DeepSeek (AI)
           </code>
           <code className="rounded bg-black/[.06] px-3 py-2 dark:bg-white/[.08]">
             POST /api/telegram/webhook · POST/GET /api/telegram/set-webhook

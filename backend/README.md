@@ -9,9 +9,9 @@ FastAPI, ARQ worker, Postgres. The spec is in `../docs/`.
 
 ## Phase 2: Telegram onboarding
 
-1. `/start` asks for consent (CV stored privately, processed by OpenAI, `/delete` at any time).
+1. `/start` asks for consent (CV stored privately, processed by the AI provider, `/delete` at any time).
 2. The user sends a PDF or DOCX (5 MB max). The webhook checks it and queues `process_cv`.
-3. The worker downloads the file, extracts the text (including Word tables and headers), and stores the file privately. The **Profile agent** (OpenAI Agents SDK, strict structured output, no tools) then turns the text into a profile.
+3. The worker downloads the file, extracts the text (including Word tables and headers), and stores the file privately. The **Profile agent** (OpenAI Agents SDK, no tools; DeepSeek when `DEEPSEEK_API_KEY` is set, otherwise OpenAI) then turns the text into a profile.
 4. A plain-code **grounding check** lists any name, skill, employer, year or phone number it cannot find in the CV, and the user sees those as "please check" items.
 5. The user taps **Confirm**, or **Edit** to reply with a correction in plain words, which queues `revise_profile` and creates a new profile version. Corrections count as evidence.
 6. Confirming fills in preferences from the profile. `/roles`, `/locations` and `/minscore` change them.
@@ -20,7 +20,9 @@ Each agent run records its tokens and cost in `agent_runs`. Each user is limited
 
 To try the agent on a local CV without the bot or a database: `python -m app.agents.check_profile path/to/cv.pdf`.
 
-To connect the bot: set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`, serve the API over HTTPS, then run `python -m app.api.set_webhook https://your-domain`.
+To run the bot locally without a public URL, set `TELEGRAM_BOT_TOKEN` and `DEEPSEEK_API_KEY` in `backend/.env`, then from the repo root: `docker compose up -d --build worker bot`. Use a test bot: polling does not work while a webhook is set.
+
+To connect a deployed bot: set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`, serve the API over HTTPS, then run `python -m app.api.set_webhook https://your-domain`.
 
 The REST routes `/cv` and `/profile` arrive with Clerk sign-in in phase 5, because they need a signed-in user to know whose data to return.
 

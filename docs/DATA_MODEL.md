@@ -14,4 +14,4 @@
 Index `jobs.deadline` and `matches(user_id, score)`.
 
 ## Privacy
-Follow Uganda's Data Protection and Privacy Act, 2019: consent, minimal data, private file storage, deletion on request. Tell users their CV is processed by OpenAI.
+Follow Uganda's Data Protection and Privacy Act, 2019: consent, minimal data, private file storage, deletion on request. Tell users their CV is processed by the AI provider.

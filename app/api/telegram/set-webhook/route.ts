@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { bearerMatches } from "@/lib/server/auth";
 import { publicBaseUrl } from "@/lib/server/config";
 import { getBotToken } from "@/lib/server/telegram";
 
@@ -34,11 +35,29 @@ async function callTelegram(
   }
 }
 
-export async function GET() {
+function refuse(request: NextRequest): NextResponse | null {
+  const secret = process.env["TELEGRAM_WEBHOOK_SECRET"];
+  if (!secret) {
+    return NextResponse.json(
+      { error: "TELEGRAM_WEBHOOK_SECRET is not configured" },
+      { status: 503 },
+    );
+  }
+  return bearerMatches(request.headers, secret)
+    ? null
+    : NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+}
+
+export async function GET(request: NextRequest) {
+  const refusal = refuse(request);
+  if (refusal) return refusal;
   return callTelegram("getWebhookInfo", {});
 }
 
 export async function POST(request: NextRequest) {
+  const refusal = refuse(request);
+  if (refusal) return refusal;
+
   let body: { url?: string; drop?: boolean } = {};
   try {
     body = (await request.json()) as { url?: string; drop?: boolean };
@@ -51,7 +70,6 @@ export async function POST(request: NextRequest) {
   }
 
   const base = body.url ?? publicBaseUrl();
-  const secret = process.env["TELEGRAM_WEBHOOK_SECRET"] ?? "";
   if (!base) {
     return NextResponse.json(
       {
@@ -62,13 +80,9 @@ export async function POST(request: NextRequest) {
     );
   }
   const url = `${base.replace(/\/+$/, "")}/api/telegram/webhook`;
-  const params =
-    secret === ""
-      ? { url, allowed_updates: ["message", "callback_query"] }
-      : {
-          url,
-          secret_token: secret,
-          allowed_updates: ["message", "callback_query"],
-        };
-  return callTelegram("setWebhook", params);
+  return callTelegram("setWebhook", {
+    url,
+    secret_token: process.env["TELEGRAM_WEBHOOK_SECRET"],
+    allowed_updates: ["message", "callback_query"],
+  });
 }

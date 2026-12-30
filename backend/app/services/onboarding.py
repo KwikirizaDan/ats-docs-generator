@@ -37,7 +37,7 @@ CONSENT_TEXT = (
     "I find Ugandan jobs that match your CV, tell you how well you match, and write a "
     "tailored CV and cover letter when you ask. You always apply yourself.\n\n"
     "<b>Before we start</b>\n"
-    "• Your CV is stored privately and processed by OpenAI to read your profile.\n"
+    "• Your CV is stored privately and processed by {provider} to read your profile.\n"
     "• I only use facts from your CV and what you tell me.\n"
     "• Send /delete at any time to remove all your data.\n\n"
     "Do you agree?"
@@ -76,10 +76,10 @@ class Onboarding:
             raise RuntimeError("no job queue configured")
         await self._enqueue(function, _job_id=job_id, **kwargs)
 
-    @staticmethod
-    def _needs_consent(user: User | None) -> Reply | None:
+    def _needs_consent(self, user: User | None) -> Reply | None:
         if user is None or user.consent_at is None:
-            return Reply(CONSENT_TEXT, [[Button("✅ I agree", bot.CONSENT)]])
+            text = CONSENT_TEXT.format(provider=self.settings.ai_provider)
+            return Reply(text, [[Button("✅ I agree", bot.CONSENT)]])
         return None
 
     async def _over_limit(self, session: AsyncSession, user: User) -> Reply | None:

@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -41,9 +42,12 @@ function fileMtime(): number | null {
   return statSync(DB_PATH).mtimeMs;
 }
 
-function persist(database: Database): void {
+export function persist(database: Database): void {
   const bytes = database.export();
-  writeFileSync(DB_PATH, Buffer.from(bytes));
+  // Write then rename, so a crash cannot leave a half-written database.
+  const temporary = `${DB_PATH}.${process.pid}.tmp`;
+  writeFileSync(temporary, Buffer.from(bytes));
+  renameSync(temporary, DB_PATH);
   loadedMtime = fileMtime();
 }
 
@@ -58,7 +62,7 @@ function rowToRecord(row: Record<string, unknown>): DocumentRecord {
   };
 }
 
-async function getDb(): Promise<Database> {
+export async function getDb(): Promise<Database> {
   if (!initPromise) {
     initPromise = initSqlJs({ locateFile: () => WASM_PATH });
   }
@@ -90,7 +94,25 @@ async function getDb(): Promise<Database> {
       size INTEGER NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS users (
+      chat_id INTEGER PRIMARY KEY,
+      status TEXT NOT NULL DEFAULT 'active',
+      ai_runs INTEGER NOT NULL DEFAULT 0,
+      ai_runs_day TEXT,
+      created_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sessions (
+      chat_id INTEGER PRIMARY KEY,
+      state TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
+  // Databases from before Telegram users existed have no owner column.
+  const columns = database.exec("PRAGMA table_info(documents)")[0].values;
+  if (!columns.some((column) => column[1] === "owner_chat_id")) {
+    database.run("ALTER TABLE documents ADD COLUMN owner_chat_id INTEGER");
+  }
 
   dbInstance = database;
   loadedMtime = currentMtime ?? fileMtime();
@@ -101,15 +123,20 @@ async function getDb(): Promise<Database> {
   return database;
 }
 
+/** Whose documents to touch: a Telegram chat id, or "any" for the API-key-protected API. */
+export type Owner = number | "any";
+
 export async function listDocuments(
+  owner: Owner,
   kind?: TemplateCategory,
 ): Promise<DocumentRecord[]> {
   const db = await getDb();
-  const sql = kind
-    ? "SELECT * FROM documents WHERE kind = ? ORDER BY updated_at DESC"
-    : "SELECT * FROM documents ORDER BY updated_at DESC";
-  const stmt = db.prepare(sql);
-  if (kind) stmt.bind([kind]);
+  const stmt = db.prepare(
+    `SELECT * FROM documents
+     WHERE (? = 'any' OR owner_chat_id = ?) AND (? IS NULL OR kind = ?)
+     ORDER BY updated_at DESC`,
+  );
+  stmt.bind([owner, owner, kind ?? null, kind ?? null]);
 
   const rows: DocumentRecord[] = [];
   while (stmt.step()) {
@@ -119,10 +146,12 @@ export async function listDocuments(
   return rows;
 }
 
-export async function getDocument(id: string): Promise<DocumentRecord | null> {
+export async function getDocument(id: string, owner: Owner): Promise<DocumentRecord | null> {
   const db = await getDb();
-  const stmt = db.prepare("SELECT * FROM documents WHERE id = ?");
-  stmt.bind([id]);
+  const stmt = db.prepare(
+    "SELECT * FROM documents WHERE id = ? AND (? = 'any' OR owner_chat_id = ?)",
+  );
+  stmt.bind([id, owner, owner]);
   let record: DocumentRecord | null = null;
   if (stmt.step()) {
     record = rowToRecord(stmt.getAsObject());
@@ -133,6 +162,7 @@ export async function getDocument(id: string): Promise<DocumentRecord | null> {
 
 export async function createDocument(
   input: DocumentInput,
+  ownerChatId: number | null = null,
 ): Promise<DocumentRecord> {
   const db = await getDb();
   const timestamp = now();
@@ -146,7 +176,7 @@ export async function createDocument(
   };
 
   db.run(
-    "INSERT INTO documents (id, kind, name, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT INTO documents (id, kind, name, data, created_at, updated_at, owner_chat_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
     [
       record.id,
       record.kind,
@@ -154,6 +184,7 @@ export async function createDocument(
       JSON.stringify(record.data),
       record.createdAt,
       record.updatedAt,
+      ownerChatId,
     ],
   );
   persist(db);
@@ -165,7 +196,7 @@ export async function updateDocument(
   input: Partial<Pick<DocumentInput, "name" | "data">>,
 ): Promise<DocumentRecord | null> {
   const db = await getDb();
-  const existing = await getDocument(id);
+  const existing = await getDocument(id, "any");
   if (!existing) return null;
 
   const name = input.name ?? existing.name;

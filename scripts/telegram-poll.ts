@@ -29,7 +29,7 @@ async function getUpdates(
     body: JSON.stringify({
       offset,
       timeout: 30,
-      allowed_updates: ["message"],
+      allowed_updates: ["message", "callback_query"],
     }),
   });
   return (await response.json()) as {

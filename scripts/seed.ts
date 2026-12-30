@@ -130,7 +130,7 @@ const demoCoverLetter: CoverLetterData = {
 };
 
 async function seed(): Promise<void> {
-  const existing = await listDocuments();
+  const existing = await listDocuments("any");
   const byName = new Map(existing.map((doc) => [doc.name, doc]));
 
   const seeds: { kind: "cv" | "cl"; name: string; data: CvData | CoverLetterData }[] = [

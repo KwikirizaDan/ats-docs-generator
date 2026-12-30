@@ -7,7 +7,7 @@ from arq import cron, func
 from arq.connections import RedisSettings
 from telegram import Bot
 
-from app.agents.profile import OpenAIProfileExtractor
+from app.agents.profile import make_profile_extractor
 from app.core.config import get_settings
 from app.core.db import make_engine, make_sessionmaker
 from app.core.logging import setup_logging
@@ -42,7 +42,7 @@ async def startup(ctx: dict[str, Any]) -> None:
         ctx["sessions"],
         PrivateStorage(settings.storage_dir),
         download=download,
-        extractor=OpenAIProfileExtractor(settings) if settings.openai_api_key else None,
+        extractor=make_profile_extractor(settings),
     )
 
 

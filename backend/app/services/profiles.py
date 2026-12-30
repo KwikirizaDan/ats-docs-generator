@@ -89,7 +89,7 @@ async def record_agent_run(
         AgentRun(
             user_id=user_id,
             agent=agent,
-            model=usage.model if usage else (settings.openai_model or "default"),
+            model=usage.model if usage else (settings.ai_model or "default"),
             tokens=usage.total_tokens if usage else 0,
             cost=cost,
             status=status,

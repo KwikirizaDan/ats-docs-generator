@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
   let data: CvData | CoverLetterData | null = null;
 
   if (typeof body.documentId === "string") {
-    const record = await getDocument(body.documentId);
+    const record = await getDocument(body.documentId, "any");
     if (!record) {
       return NextResponse.json({ error: "Document not found" }, { status: 404 });
     }
